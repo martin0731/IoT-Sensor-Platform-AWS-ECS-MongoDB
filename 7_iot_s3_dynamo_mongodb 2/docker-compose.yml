@@ -1,0 +1,58 @@
+services:
+  mosquitto:
+    build: ./edge_gateway
+    container_name: edge-gateway-mosquitto
+    ports:
+      - "1883:1883"
+    restart: unless-stopped
+
+  sensor_temp_01:
+    build: ./python_device
+    container_name: sensor-temp-01
+    environment:
+      - MQTT_HOST=mosquitto
+      - CLIENT_ID=sensor-temp-01
+      - SENSOR_TYPE=temperature
+      - INTERVAL=5
+    depends_on:
+      - mosquitto
+    restart: unless-stopped
+
+  sensor_humidity_01:
+    build: ./python_device
+    container_name: sensor-humidity-01
+    environment:
+      - MQTT_HOST=mosquitto
+      - CLIENT_ID=sensor-humidity-01
+      - SENSOR_TYPE=humidity
+      - INTERVAL=7
+    depends_on:
+      - mosquitto
+    restart: unless-stopped
+
+  sensor_wind_01:
+    build: ./python_device
+    container_name: sensor-wind-01
+    environment:
+      - MQTT_HOST=mosquitto
+      - CLIENT_ID=sensor-wind-01
+      - SENSOR_TYPE=wind_speed
+      - INTERVAL=6
+    depends_on:
+      - mosquitto
+    restart: unless-stopped
+
+  api:
+    build: ./api
+    container_name: iot-api
+    ports:
+      - "8000:8000"
+    environment:
+      - AWS_REGION=us-east-1
+      - DYNAMODB_TABLE=SensorData-lab
+      - MONGODB_URI=mongodb://iot_app:AppPass456@10.0.1.215/iot_db?authSource=iot_db
+      - MONGODB_DATABASE=iot_db
+      - AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID}
+      - AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY}
+      - AWS_SESSION_TOKEN=${AWS_SESSION_TOKEN}
+    restart: unless-stopped

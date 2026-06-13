@@ -1,0 +1,49 @@
+1. 
+cat > .env << EOF
+AWS_ACCESS_KEY_ID=$(aws configure get aws_access_key_id)
+AWS_SECRET_ACCESS_KEY=$(aws configure get aws_secret_access_key)
+AWS_SESSION_TOKEN=$(aws configure get aws_session_token)
+EOF
+
+2. 
+make aws-up
+
+3.
+abrir docker desktop
+
+4.
+make local-up
+
+conectar el mongodb local 
+cd terraform
+terraform output mongodb_public_ip
+
+5. 
+actualizar la ip de mongodb en lambda
+cd terraform
+aws lambda update-function-configuration \
+  --function-name iot-edge-lab-s3-to-mongodb \
+  --environment "Variables={MONGODB_URI=mongodb://iot_app:AppPass456@$(terraform output -raw mongodb_private_ip):27017/iot_db?authSource=iot_db,MONGODB_DATABASE=iot_db}"
+cd ..
+
+6.
+verificar que los contenedores están corriendo 
+docker ps
+
+7. 
+Local: http://localhost:8000/docs
+ECS: http://34.226.140.20:8000/docs
+
+comando para saber la ip pública del ECS
+aws ecs describe-tasks \
+  --cluster iot-edge-lab-cluster \
+  --tasks $(aws ecs list-tasks --cluster iot-edge-lab-cluster --query "taskArns[0]" --output text) \
+  --query "tasks[0].attachments[0].details[?name=='networkInterfaceId'].value" \
+  --output text | xargs -I {} aws ec2 describe-network-interfaces \
+  --network-interface-ids {} \
+  --query "NetworkInterfaces[0].Association.PublicIp" \
+  --output text
+
+
+para terminar todo 
+make local-down
